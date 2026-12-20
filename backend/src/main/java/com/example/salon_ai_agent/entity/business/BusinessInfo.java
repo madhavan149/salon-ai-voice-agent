@@ -1,4 +1,4 @@
-package com.example.salon_ai_agent.entity;
+package com.example.salon_ai_agent.entity.business;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
