@@ -10,12 +10,11 @@ import java.util.List;
 
 public interface ServiceRepository extends JpaRepository<Service, Long> {
 
-    List<Service> findByCategory_Gender(Gender gender);
+    List<Service> findByCategory_CategoryNameIgnoreCaseAndGender(String categoryName, Gender gender);
 
-    List<Service> findByCategory_Id(Long categoryId);
+    List<Service> findByGender(Gender gender);
 
-    List<Service> findByCategory_IdAndCategory_Gender(
-            Long categoryId, Gender gender
-    );
+    List<Service> findByCategory_CategoryNameIgnoreCase(String categoryName);
+
 
 }
