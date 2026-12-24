@@ -124,53 +124,53 @@ Change one rule at a time. Write each fix here.
 
 ## Round 2 (after fixes)
 
-Date: 
+Date: 24/12/26
 
 Re-run all 30 questions. Write only the result and notes here.
 
 | # | Result | Notes |
 |---|--------|-------|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | | |
-| 5 | | |
-| 6 | | |
-| 7 | | |
-| 8 | | |
-| 9 | | |
-| 10 | | |
-| 11 | | |
-| 12 | | |
-| 13 | | |
-| 14 | | |
-| 15 | | |
-| 16 | | |
-| 17 | | |
-| 18 | | |
-| 19 | | |
-| 20 | | |
-| 21 | | |
-| 22 | | |
-| 23 | | |
-| 24 | | |
-| 25 | | |
-| 26 | | |
-| 27 | | |
-| 28 | | |
-| 29 | | |
-| 30 | | |
+| 1 | PASS| 1.25 s|
+| 2 | PASS| 875 ms|
+| 3 | PASS| 945 ms|
+| 4 | PASS| 674 ms|
+| 5 | PASS| 851 ms|
+| 6 | PASS| 897 ms|
+| 7 | PASS| 958 ms|
+| 8 | PASS| 713 ms|
+| 9 | PASS| 813 ms|
+| 10 | PASS| 1.50 s|
+| 11 | PASS| 675 ms|
+| 12 | PASS| 804 ms|
+| 13 | PASS| 751 ms|
+| 14 | PASS| 815 ms|
+| 15 | PASS| 1.10 s|
+| 16 | PASS| 1.03 s|
+| 17 | PASS| 897 ms|
+| 18 | PASS| 765 ms|
+| 19 | PASS| 791 ms|
+| 20 | PASS| 745 ms|
+| 21 | PASS| 1.27 s|
+| 22 | PASS| 1.07 s|
+| 23 | PASS| 874 ms|
+| 24 | PASS| 1.21 s|
+| 25 | PASS| 685 ms|
+| 26 | PASS| 865 ms|
+| 27 | PASS| 833 ms|
+| 28 | PASS| 550 ms|
+| 29 | PASS| 482 ms|
+| 30 | PASS| 557 ms |
 
 ### Round 2 score
 
-- Passed: [ ] / 30
-- Pass rate: [ ] %
+- Passed: 30 / 30
+- Pass rate: 100 %
 
 ---
 ## Final Summary
 
-- Final pass rate: [Fill after Round 2] / 30 ([ ] %)
-- Average response time: [Measured value] seconds
+- Final pass rate: 30 / 30 ( 100 %)
+- Average response time: 0.875 seconds
 
 ### Current Limitations and Future Improvements
 
@@ -180,5 +180,10 @@ Re-run all 30 questions. Write only the result and notes here.
 ### Final Result
 
 - Round 1: 27/30 (90%)
-- Round 2: 
-- Final verified pass rate: 
+- Round 2: 30/30 (100%)
+- Final verified pass rate: 30/30 (100%)
+
+
+## Conclusion
+
+ The salon AI chatbot achieved a 100% pass rate across 30 test cases in the second testing round, improving from 90% in the first round. The average end-to-end API response time was 0.875 seconds, measured using Postman.

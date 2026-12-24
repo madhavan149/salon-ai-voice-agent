@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Salon AI Voice Agent</title>
+</head>
+<body>
+
+    <h1>Salon AI Voice Agent</h1>
+
+    <button id="talkButton">Talk</button>
+
+    <input
+            type="text"
+            id="messageInput"
+            placeholder="Type your salon question"
+    />
+
+    <button id="sendButton">Send</button>
+
+    <p id="aiReply">AI reply will appear here</p>
+
+    <p id="status">Idle</p>
+
+    <p id="userText">Your speech will appear here</p>
+
+    <script>
+        const talkButton = document.getElementById("talkButton");
+        const status = document.getElementById("status");
+        const userText = document.getElementById("userText");
+
+        const recognition = new webkitSpeechRecognition();
+
+        recognition.lang = "en-IN";
+        recognition.continuous = false;
+        recognition.interimResults = false;
+
+        talkButton.addEventListener("click", () => {
+            status.textContent = "Listening...";
+            userText.textContent = "";
+
+            recognition.start();
+        });
+
+        recognition.onresult = (event) => {
+            console.log("Microphone recognized:", event.results[0][0].transcript);
+
+            const text = event.results[0][0].transcript;
+
+            userText.textContent = text;
+            status.textContent = "Speech received";
+        };
+
+        recognition.onerror = (event) => {
+            status.textContent = "Error: " + event.error;
+        };
+
+        recognition.onend = () => {
+            if (status.textContent === "Listening...") {
+                status.textContent = "No speech detected";
+            }
+        };
+
+        const messageInput = document.getElementById("messageInput");
+        const sendButton = document.getElementById("sendButton");
+        const aiReply = document.getElementById("aiReply");
+
+        sendButton.addEventListener("click", async () => {
+
+            const message = messageInput.value;
+
+            try {
+                status.textContent = "Thinking...";
+
+                const response = await fetch("http://localhost:8080/chat", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        message: message
+                    })
+                });
+
+                const data = await response.json();
+
+                aiReply.textContent = data.reply;
+                status.textContent = "Reply received";
+
+            } catch (error) {
+                status.textContent = "Error connecting to backend";
+                console.error(error);
+            }
+        });
+    </script>
+
+</body>
+</html>

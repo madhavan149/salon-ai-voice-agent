@@ -29,6 +29,9 @@ public class ChatService {
 
         try {
             String aiReply = groqClient.callGroq(systemPrompt, userMessage);
+
+            aiReply = aiReply.replaceAll("\\s+", " ").trim();
+
             return new ChatResponseDTO(aiReply);
 
         } catch (GroqApiException e) {
