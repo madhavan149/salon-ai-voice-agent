@@ -35,6 +35,8 @@
         recognition.interimResults = false;
 
         talkButton.addEventListener("click", () => {
+            window.speechSynthesis.cancel();
+
             status.textContent = "Listening...";
             userText.textContent = "";
 
@@ -47,6 +49,7 @@
             const text = event.results[0][0].transcript;
 
             userText.textContent = text;
+            messageInput.value = text;
             status.textContent = "Speech received";
         };
 
@@ -85,6 +88,12 @@
 
                 aiReply.textContent = data.reply;
                 status.textContent = "Reply received";
+
+                const utterance = new SpeechSynthesisUtterance(data.reply);
+
+                utterance.lang = "en-IN";
+
+                window.speechSynthesis.speak(utterance);
 
             } catch (error) {
                 status.textContent = "Error connecting to backend";
