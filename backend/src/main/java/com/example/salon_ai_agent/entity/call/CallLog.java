@@ -22,10 +22,10 @@ public class CallLog {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "customer_id", nullable = false)
+    @JoinColumn(name = "customer_id", nullable = true)
     private Customer customer;
 
-    @Column(nullable = false, length = 15)
+    @Column(length = 15)
     private String phoneNumber;
 
     @Column(columnDefinition = "TEXT")
@@ -40,4 +40,9 @@ public class CallLog {
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @Column(nullable = false, unique = true)
+    private String sessionId;
+
+    private LocalDateTime endedAt;
 }

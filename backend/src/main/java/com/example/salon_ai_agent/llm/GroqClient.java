@@ -1,5 +1,6 @@
 package com.example.salon_ai_agent.llm;
 
+import com.example.salon_ai_agent.DTO.ChatMessage;
 import com.example.salon_ai_agent.exception.GroqApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.ClientHttpRequestFactory;
@@ -49,7 +50,7 @@ public class GroqClient {
                 .header("Content-Type", "application/json");
     }
 
-    public String callGroq(String systemPrompt, String message) {
+    public String callGroq(String systemPrompt, List<ChatMessage> history) {
 
         try{
 
@@ -62,11 +63,18 @@ public class GroqClient {
             systemMessage.setRole("system");
             systemMessage.setContent(systemPrompt);
 
-            GroqRequest.Message userMessage = new GroqRequest.Message();
-            userMessage.setRole("user");
-            userMessage.setContent(message);
+            List<GroqRequest.Message> messages = new java.util.ArrayList<>();
 
-            request.setMessages(List.of(systemMessage, userMessage));;
+            messages.add(systemMessage);
+
+            for (ChatMessage chat : history) {
+                GroqRequest.Message msg = new GroqRequest.Message();
+                msg.setRole(chat.getRole());
+                msg.setContent(chat.getText());
+                messages.add(msg);
+            }
+
+            request.setMessages(messages);
 
             GroqResponse response = createRequest()
                     .body(request)
