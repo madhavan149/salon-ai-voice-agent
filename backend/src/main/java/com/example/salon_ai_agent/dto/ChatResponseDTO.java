@@ -1,4 +1,4 @@
-package com.example.salon_ai_agent.DTO;
+package com.example.salon_ai_agent.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

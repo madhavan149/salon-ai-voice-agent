@@ -1,8 +1,8 @@
-package com.example.salon_ai_agent.Service;
+package com.example.salon_ai_agent.service;
 
-import com.example.salon_ai_agent.DTO.ChatMessage;
-import com.example.salon_ai_agent.DTO.ChatRequestDTO;
-import com.example.salon_ai_agent.DTO.ChatResponseDTO;
+import com.example.salon_ai_agent.dto.ChatMessage;
+import com.example.salon_ai_agent.dto.ChatRequestDTO;
+import com.example.salon_ai_agent.dto.ChatResponseDTO;
 import com.example.salon_ai_agent.exception.GroqApiException;
 import com.example.salon_ai_agent.llm.GroqClient;
 import lombok.RequiredArgsConstructor;

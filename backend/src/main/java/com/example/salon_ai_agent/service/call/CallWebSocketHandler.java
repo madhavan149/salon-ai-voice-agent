@@ -1,10 +1,11 @@
-package com.example.salon_ai_agent;
+package com.example.salon_ai_agent.service.call;
 
-import com.example.salon_ai_agent.DTO.ChatMessage;
-import com.example.salon_ai_agent.DTO.IncomingMessage;
-import com.example.salon_ai_agent.DTO.OutgoingMessage;
-import com.example.salon_ai_agent.Service.ChatService;
-import com.example.salon_ai_agent.entity.service.CallLogService;
+import com.example.salon_ai_agent.dto.ChatMessage;
+import com.example.salon_ai_agent.dto.IncomingMessage;
+import com.example.salon_ai_agent.dto.OutgoingMessage;
+import com.example.salon_ai_agent.entity.call.CallState;
+import com.example.salon_ai_agent.service.ChatService;
+import com.example.salon_ai_agent.entity.call.CallSession;
 import com.example.salon_ai_agent.llm.GroqClient;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -76,12 +77,19 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
         if ("CALL_START".equals(incomingMessage.getType())) {
 
             String sessionId = session.getId();
-
             sessionStore.createSession(sessionId);
 
             CallSession callSession = sessionStore.getSession(sessionId);
+            callSession.setState(CallState.LISTENING);
 
             callLogService.saveStartedCall(callSession);
+
+            sendMessage(session, new OutgoingMessage(
+                    "STATE_CHANGED",
+                    callSession.getState().name(),
+                    sessionId,
+                    null
+            ));
 
             OutgoingMessage outgoingMessage = new OutgoingMessage(
                     "CALL_STARTED",
@@ -113,6 +121,16 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
 
             if (callSession != null) {
 
+                if (callSession.getState() != CallState.LISTENING) {
+                    sendMessage(session, new OutgoingMessage(
+                            "ERROR",
+                            null,
+                            session.getId(),
+                            "Please wait. AI is processing your previous message."
+                    ));
+                    return;
+                }
+
                 if (incomingMessage.getText().length() > 1000) {
 
                     OutgoingMessage error = new OutgoingMessage(
@@ -134,6 +152,14 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
                 );
 
                 callSession.getMessages().add(chatMessage);
+                callSession.setState(CallState.THINKING);
+
+                sendMessage(session, new OutgoingMessage(
+                        "STATE_CHANGED",
+                        callSession.getState().name(),
+                        session.getId(),
+                        null
+                ));
 
                 List<ChatMessage> history = callSession.getMessages();
 
@@ -152,6 +178,14 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
                 );
 
                 callSession.getMessages().add(assistantMessage);
+                callSession.setState(CallState.SPEAKING);
+
+                sendMessage(session, new OutgoingMessage(
+                        "STATE_CHANGED",
+                        callSession.getState().name(),
+                        session.getId(),
+                        null
+                ));
 
                 OutgoingMessage response = new OutgoingMessage(
                         "AI_REPLY",
@@ -163,7 +197,6 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
                 sendMessage(session, response);
 
                 System.out.println("Total messages: " + callSession.getMessages().size());
-
                 System.out.println("Customer message: " + incomingMessage.getText());
             }
             else {
@@ -177,13 +210,39 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
                 sendMessage(session, error);
             }
         }
+        else if ("AI_SPEECH_ENDED".equals(incomingMessage.getType())){
+
+            CallSession callSession = sessionStore.getSession(session.getId());
+
+            if (callSession != null) {
+                callSession.setState(CallState.LISTENING);
+
+                sendMessage(session, new OutgoingMessage(
+                        "STATE_CHANGED",
+                        callSession.getState().name(),
+                        session.getId(),
+                        null
+                ));
+            }
+        }
         else if ("CALL_END".equals(incomingMessage.getType())) {
 
             CallSession callSession = sessionStore.getSession(session.getId());
 
             if (callSession != null) {
+
+                callSession.setState(CallState.ENDED);
+
+                sendMessage(session, new OutgoingMessage(
+                        "STATE_CHANGED",
+                        callSession.getState().name(),
+                        session.getId(),
+                        null
+                ));
+
                 callLogService.saveCompletedCall(callSession);
                 sessionStore.removeSession(session.getId());
+                callSession.setState(CallState.ENDED);
             }
 
             OutgoingMessage response = new OutgoingMessage(

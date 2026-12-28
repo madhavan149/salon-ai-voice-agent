@@ -1,4 +1,4 @@
-package com.example.salon_ai_agent.DTO;
+package com.example.salon_ai_agent.dto;
 
 import com.example.salon_ai_agent.entity.service.Gender;
 import lombok.AllArgsConstructor;

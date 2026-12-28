@@ -1,5 +1,6 @@
-package com.example.salon_ai_agent;
+package com.example.salon_ai_agent.service.call;
 
+import com.example.salon_ai_agent.entity.call.CallSession;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;

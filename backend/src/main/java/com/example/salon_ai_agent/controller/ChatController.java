@@ -1,8 +1,8 @@
-package com.example.salon_ai_agent.Controller;
+package com.example.salon_ai_agent.controller;
 
-import com.example.salon_ai_agent.DTO.ChatRequestDTO;
-import com.example.salon_ai_agent.DTO.ChatResponseDTO;
-import com.example.salon_ai_agent.Service.ChatService;
+import com.example.salon_ai_agent.dto.ChatRequestDTO;
+import com.example.salon_ai_agent.dto.ChatResponseDTO;
+import com.example.salon_ai_agent.service.ChatService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;

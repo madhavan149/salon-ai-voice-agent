@@ -9,6 +9,8 @@
 
     <button id="talkButton">Talk</button>
 
+    <button id="hangupButton">Hang Up</button>
+
     <input
             type="text"
             id="messageInput"
@@ -24,7 +26,58 @@
     <p id="userText">Your speech will appear here</p>
 
     <script>
+
+        const socket = new WebSocket("ws://localhost:8080/ws/call");
+
+        socket.onopen = () => {
+            console.log("WebSocket connected");
+
+            socket.send(JSON.stringify({
+                type: "CALL_START"
+            }));
+        };
+
+        socket.onerror = (error) => {
+            console.log("WebSocket error:", error);
+        };
+
+        socket.onclose = () => {
+            console.log("WebSocket disconnected");
+        };
+
+        socket.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+
+            if (data.type === "AI_REPLY") {
+                aiReply.textContent = data.text;
+
+                const utterance = new SpeechSynthesisUtterance(data.text);
+                utterance.lang = "en-IN";
+                window.speechSynthesis.speak(utterance);
+
+                status.textContent = "Speaking...";
+
+                utterance.onend = () => {
+                    socket.send(JSON.stringify({
+                        type: "AI_SPEECH_ENDED"
+                    }));
+
+                    status.textContent = "Listening...";
+                    recognition.start();
+                };
+            }
+            else if (data.type === "STATE_CHANGED") {
+                status.textContent = data.text;
+
+                if (data.text === "ENDED") {
+                    recognition.stop();
+                    window.speechSynthesis.cancel();
+                }
+            }
+        };
+
         const talkButton = document.getElementById("talkButton");
+        const hangupButton = document.getElementById("hangupButton");
         const status = document.getElementById("status");
         const userText = document.getElementById("userText");
 
@@ -40,7 +93,20 @@
             status.textContent = "Listening...";
             userText.textContent = "";
 
+            socket.send(JSON.stringify({
+                type: "AI_SPEECH_ENDED"
+            }));
+
             recognition.start();
+        });
+
+        hangupButton.addEventListener("click", () => {
+            socket.send(JSON.stringify({
+                type: "CALL_END"
+            }));
+
+            recognition.stop();
+            window.speechSynthesis.cancel();
         });
 
         recognition.onresult = (event) => {
@@ -50,6 +116,12 @@
 
             userText.textContent = text;
             messageInput.value = text;
+
+            socket.send(JSON.stringify({
+                type: "USER_TEXT",
+                text: text
+            }));
+
             status.textContent = "Speech received";
         };
 
@@ -72,28 +144,17 @@
             const message = messageInput.value;
 
             try {
+
+                const text = messageInput.value.trim();
+
+                if (!text) return;
+
                 status.textContent = "Thinking...";
 
-                const response = await fetch("http://localhost:8080/chat", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        message: message
-                    })
-                });
-
-                const data = await response.json();
-
-                aiReply.textContent = data.reply;
-                status.textContent = "Reply received";
-
-                const utterance = new SpeechSynthesisUtterance(data.reply);
-
-                utterance.lang = "en-IN";
-
-                window.speechSynthesis.speak(utterance);
+                socket.send(JSON.stringify({
+                    type: "USER_TEXT",
+                    text: text
+                }));
 
             } catch (error) {
                 status.textContent = "Error connecting to backend";

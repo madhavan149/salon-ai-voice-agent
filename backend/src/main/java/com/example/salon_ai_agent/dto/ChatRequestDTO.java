@@ -1,4 +1,4 @@
-package com.example.salon_ai_agent.DTO;
+package com.example.salon_ai_agent.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;

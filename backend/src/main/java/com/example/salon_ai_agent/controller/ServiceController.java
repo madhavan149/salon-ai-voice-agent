@@ -1,7 +1,7 @@
-package com.example.salon_ai_agent.Controller;
+package com.example.salon_ai_agent.controller;
 
-import com.example.salon_ai_agent.DTO.ServiceResponseDTO;
-import com.example.salon_ai_agent.Service.ServiceService;
+import com.example.salon_ai_agent.dto.ServiceResponseDTO;
+import com.example.salon_ai_agent.service.ServiceService;
 import com.example.salon_ai_agent.entity.service.Gender;
 import lombok.AllArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;

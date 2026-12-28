@@ -1,6 +1,6 @@
 package com.example.salon_ai_agent.llm;
 
-import com.example.salon_ai_agent.DTO.ChatMessage;
+import com.example.salon_ai_agent.dto.ChatMessage;
 import com.example.salon_ai_agent.exception.GroqApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.ClientHttpRequestFactory;

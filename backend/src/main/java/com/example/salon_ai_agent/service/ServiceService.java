@@ -1,6 +1,6 @@
-package com.example.salon_ai_agent.Service;
+package com.example.salon_ai_agent.service;
 
-import com.example.salon_ai_agent.DTO.ServiceResponseDTO;
+import com.example.salon_ai_agent.dto.ServiceResponseDTO;
 import com.example.salon_ai_agent.entity.service.Gender;
 import com.example.salon_ai_agent.repository.ServiceRepository;
 import lombok.AllArgsConstructor;

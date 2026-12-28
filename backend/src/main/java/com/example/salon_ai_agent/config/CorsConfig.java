@@ -1,4 +1,4 @@
-package com.example.salon_ai_agent;
+package com.example.salon_ai_agent.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
