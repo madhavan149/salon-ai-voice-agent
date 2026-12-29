@@ -4,6 +4,7 @@ import com.example.salon_ai_agent.dto.ChatMessage;
 import com.example.salon_ai_agent.dto.IncomingMessage;
 import com.example.salon_ai_agent.dto.OutgoingMessage;
 import com.example.salon_ai_agent.entity.call.CallState;
+import com.example.salon_ai_agent.entity.service.SilenceTimerService;
 import com.example.salon_ai_agent.service.ChatService;
 import com.example.salon_ai_agent.entity.call.CallSession;
 import com.example.salon_ai_agent.llm.GroqClient;
@@ -13,10 +14,12 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
 
 @Component
+@Slf4j
 public class CallWebSocketHandler extends TextWebSocketHandler {
 
     private final ObjectMapper objectMapper;
@@ -24,13 +27,16 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
     private final ChatService chatService;
     private final GroqClient groqClient;
     private final CallLogService callLogService;
+    private final SilenceTimerService silenceTimerService;
 
-    public CallWebSocketHandler(ObjectMapper objectMapper, SessionStore sessionStore, ChatService chatService, GroqClient groqClient, CallLogService callLogService) {
+
+    public CallWebSocketHandler(ObjectMapper objectMapper, SessionStore sessionStore, ChatService chatService, GroqClient groqClient, CallLogService callLogService, SilenceTimerService silenceTimerService) {
         this.objectMapper = objectMapper;
         this.sessionStore = sessionStore;
         this.chatService = chatService;
         this.groqClient = groqClient;
         this.callLogService = callLogService;
+        this.silenceTimerService = silenceTimerService;
     }
 
     @Override
@@ -74,9 +80,10 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
+        String sessionId = session.getId();
+
         if ("CALL_START".equals(incomingMessage.getType())) {
 
-            String sessionId = session.getId();
             sessionStore.createSession(sessionId);
 
             CallSession callSession = sessionStore.getSession(sessionId);
@@ -116,6 +123,7 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
                 return;
             }
 
+            silenceTimerService.cancel(sessionId);
 
             CallSession callSession = sessionStore.getSession(session.getId());
 
@@ -224,8 +232,64 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
                         null
                 ));
             }
+
+            silenceTimerService.schedule(
+                    session.getId(),
+                    () -> {
+                        CallSession currentSession =
+                                sessionStore.getSession(session.getId());
+
+                        if (session.isOpen()
+                                && currentSession != null
+                                && currentSession.getState() == CallState.LISTENING) {
+
+                            try {
+                                sendMessage(session, new OutgoingMessage(
+                                        "AI_TEXT",
+                                        "Are you still there?",
+                                        session.getId(),
+                                        null
+                                ));
+                            } catch (Exception e) {
+                                log.error("Error sending silence reminder", e);
+                            }
+
+                            silenceTimerService.schedule(
+                                    session.getId(),
+                                    () -> {
+
+                                        CallSession secondSession =
+                                                sessionStore.getSession(session.getId());
+
+                                        if (session.isOpen()
+                                                && secondSession != null
+                                                && secondSession.getState() == CallState.LISTENING) {
+
+                                            try {
+                                                sendMessage(session, new OutgoingMessage(
+                                                        "AI_GOODBYE",
+                                                        "Thank you for calling. Goodbye!",
+                                                        session.getId(),
+                                                        null
+                                                ));
+
+
+
+                                            } catch (Exception e) {
+                                                log.error("Error ending silent session", e);
+                                            }
+                                        }
+                                    },
+                                    10
+                            );
+                        }
+                    },
+                    20
+            );
         }
         else if ("CALL_END".equals(incomingMessage.getType())) {
+
+            silenceTimerService.cancel(sessionId);
 
             CallSession callSession = sessionStore.getSession(session.getId());
 
@@ -253,6 +317,7 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
             );
 
             sendMessage(session, response);
+            session.close();
         }
         else {
             OutgoingMessage error = new OutgoingMessage(
@@ -268,6 +333,8 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
+
+        silenceTimerService.cancel(session.getId());
 
         CallSession callSession = sessionStore.getSession(session.getId());
 

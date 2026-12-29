@@ -29,6 +29,82 @@
 
         const socket = new WebSocket("ws://localhost:8080/ws/call");
 
+        const talkButton = document.getElementById("talkButton");
+        const hangupButton = document.getElementById("hangupButton");
+        const status = document.getElementById("status");
+        const userText = document.getElementById("userText");
+        const messageInput = document.getElementById("messageInput");
+        const sendButton = document.getElementById("sendButton");
+        const aiReply = document.getElementById("aiReply");
+        let isListening = false;
+        let shouldListen = false;
+        let callEnded = false;
+
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = new SpeechRecognition();
+
+        recognition.lang = "en-IN";
+        recognition.continuous = false;
+        recognition.interimResults = false;
+
+        function startListening() {
+            if (shouldListen && !isListening && !callEnded){
+                try {recognition.start();
+                }
+                catch (error){
+                    console.error("Mic error:", error)
+                }
+            }
+        }
+
+        recognition.onstart = () => {
+            isListening = true;
+        };
+
+        recognition.onresult = (event) => {
+
+            console.log("Microphone recognized:", event.results[0][0].transcript);
+
+            const text = event.results[0][0].transcript;
+
+            userText.textContent = text;
+            messageInput.value = text;
+
+            socket.send(JSON.stringify({
+                type: "USER_TEXT",
+                text: text
+            }));
+
+            status.textContent = "Speech received";
+
+        };
+
+        recognition.onaudiostart = () => {
+            console.log("Audio capturing started");
+        };
+
+        recognition.onsoundstart = () => {
+            console.log("Sound detected");
+        };
+
+        recognition.onerror = (event) => {
+            status.textContent = "Error: " + event.error;
+        };
+
+        recognition.onend = () => {
+
+            isListening = false;
+
+            if (shouldListen && !callEnded) {
+                console.log("Recognition stopped. Restarting...");
+                startListening();
+            }
+        };
+
+
+        //WebSocket Setup
+
         socket.onopen = () => {
             console.log("WebSocket connected");
 
@@ -48,7 +124,11 @@
         socket.onmessage = (event) => {
             const data = JSON.parse(event.data);
 
-            if (data.type === "AI_REPLY") {
+            if (
+                data.type === "AI_REPLY" ||
+                data.type === "AI_TEXT" ||
+                data.type === "AI_GOODBYE"
+            ) {
                 aiReply.textContent = data.text;
 
                 const utterance = new SpeechSynthesisUtterance(data.text);
@@ -58,38 +138,50 @@
                 status.textContent = "Speaking...";
 
                 utterance.onend = () => {
-                    socket.send(JSON.stringify({
-                        type: "AI_SPEECH_ENDED"
-                    }));
 
-                    status.textContent = "Listening...";
-                    recognition.start();
+                    if (data.type === "AI_GOODBYE") {
+                        if (socket.readyState === WebSocket.OPEN) {
+                            socket.send(JSON.stringify({
+                                type: "CALL_END"
+                            }));
+                        }
+                        return;
+                    }
+
+                    if (data.type === "AI_TEXT") {
+                        if (!callEnded) {
+                            status.textContent = "Listening...";
+                            startListening();
+                        }
+                        return;
+                    }
+
+                    if (!callEnded && socket.readyState === WebSocket.OPEN) {
+                        socket.send(JSON.stringify({
+                            type: "AI_SPEECH_ENDED"
+                        }));
+
+                        status.textContent = "Listening...";
+                        startListening();
+                    }
                 };
             }
             else if (data.type === "STATE_CHANGED") {
                 status.textContent = data.text;
 
                 if (data.text === "ENDED") {
+                    callEnded = true;
                     recognition.stop();
                     window.speechSynthesis.cancel();
                 }
             }
         };
 
-        const talkButton = document.getElementById("talkButton");
-        const hangupButton = document.getElementById("hangupButton");
-        const status = document.getElementById("status");
-        const userText = document.getElementById("userText");
-
-        const recognition = new webkitSpeechRecognition();
-
-        recognition.lang = "en-IN";
-        recognition.continuous = false;
-        recognition.interimResults = false;
+        // Button Handler
 
         talkButton.addEventListener("click", () => {
             window.speechSynthesis.cancel();
-
+            shouldListen = true;
             status.textContent = "Listening...";
             userText.textContent = "";
 
@@ -97,7 +189,7 @@
                 type: "AI_SPEECH_ENDED"
             }));
 
-            recognition.start();
+            startListening();
         });
 
         hangupButton.addEventListener("click", () => {
@@ -107,37 +199,8 @@
 
             recognition.stop();
             window.speechSynthesis.cancel();
+            callEnded = true
         });
-
-        recognition.onresult = (event) => {
-            console.log("Microphone recognized:", event.results[0][0].transcript);
-
-            const text = event.results[0][0].transcript;
-
-            userText.textContent = text;
-            messageInput.value = text;
-
-            socket.send(JSON.stringify({
-                type: "USER_TEXT",
-                text: text
-            }));
-
-            status.textContent = "Speech received";
-        };
-
-        recognition.onerror = (event) => {
-            status.textContent = "Error: " + event.error;
-        };
-
-        recognition.onend = () => {
-            if (status.textContent === "Listening...") {
-                status.textContent = "No speech detected";
-            }
-        };
-
-        const messageInput = document.getElementById("messageInput");
-        const sendButton = document.getElementById("sendButton");
-        const aiReply = document.getElementById("aiReply");
 
         sendButton.addEventListener("click", async () => {
 
