@@ -175,10 +175,13 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
 
                 List<ChatMessage> recentHistory = history.subList(start, history.size());
 
-                String aiReply = groqClient.callGroq(
-                        systemPrompt,
-                        recentHistory
-                );
+                String aiReply;
+                try {
+                    aiReply = groqClient.callGroq(systemPrompt, recentHistory);
+                } catch (Exception e) {
+                    log.error("Groq call failed", e);
+                    aiReply = "Sorry, I had a problem. Please say that again.";
+                }
 
                 ChatMessage assistantMessage = new ChatMessage(
                         "assistant",
@@ -244,6 +247,11 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
                                 && currentSession.getState() == CallState.LISTENING) {
 
                             try {
+
+                                currentSession.getMessages().add(
+                                        new ChatMessage("assistant", "Are you still there?")
+                                );
+
                                 sendMessage(session, new OutgoingMessage(
                                         "AI_TEXT",
                                         "Are you still there?",
@@ -266,6 +274,11 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
                                                 && secondSession.getState() == CallState.LISTENING) {
 
                                             try {
+
+                                                secondSession.getMessages().add(
+                                                        new ChatMessage("assistant", "Thank you for calling. Goodbye!")
+                                                );
+
                                                 sendMessage(session, new OutgoingMessage(
                                                         "AI_GOODBYE",
                                                         "Thank you for calling. Goodbye!",
@@ -284,8 +297,26 @@ public class CallWebSocketHandler extends TextWebSocketHandler {
                             );
                         }
                     },
-                    20
+                    10
             );
+        }
+        else if ("USER_INTERRUPTED".equals(incomingMessage.getType())) {
+
+            CallSession callSession = sessionStore.getSession(sessionId);
+
+            if (callSession != null && callSession.getState() == CallState.SPEAKING) {
+
+                silenceTimerService.cancel(sessionId);
+
+                callSession.setState(CallState.LISTENING);
+
+                sendMessage(session, new OutgoingMessage(
+                        "STATE_CHANGED",
+                        callSession.getState().name(),
+                        sessionId,
+                        null
+                ));
+            }
         }
         else if ("CALL_END".equals(incomingMessage.getType())) {
 

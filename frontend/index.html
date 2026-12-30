@@ -2,6 +2,17 @@
 <html>
 <head>
     <title>Salon AI Voice Agent</title>
+
+    <style>
+        #transcript {
+            height: 200px;
+            overflow-y: auto;
+            border: 1px solid #ccc;
+            padding: 10px;
+        }
+    </style>
+
+
 </head>
 <body>
 
@@ -25,6 +36,9 @@
 
     <p id="userText">Your speech will appear here</p>
 
+    <h3>Call Transcript</h3>
+    <div id="transcript"></div>
+
     <script>
 
         const socket = new WebSocket("ws://localhost:8080/ws/call");
@@ -36,9 +50,13 @@
         const messageInput = document.getElementById("messageInput");
         const sendButton = document.getElementById("sendButton");
         const aiReply = document.getElementById("aiReply");
+        const transcript = document.getElementById("transcript");
         let isListening = false;
         let shouldListen = false;
         let callEnded = false;
+        let currentState = "IDLE";
+        let utterance = null;
+        let recognitionFailures = 0;
 
 
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -48,8 +66,12 @@
         recognition.continuous = false;
         recognition.interimResults = false;
 
+        function updateStatus() {
+            status.textContent = currentState;
+        }
+
         function startListening() {
-            if (shouldListen && !isListening && !callEnded){
+            if (shouldListen && !isListening && !callEnded && currentState === "LISTENING"){
                 try {recognition.start();
                 }
                 catch (error){
@@ -64,9 +86,21 @@
 
         recognition.onresult = (event) => {
 
+            if (currentState !== "LISTENING" || window.speechSynthesis.speaking) {
+                return;
+            }
+            recognitionFailures = 0;
+
+            shouldListen = false;
+            recognition.stop();
+
             console.log("Microphone recognized:", event.results[0][0].transcript);
 
             const text = event.results[0][0].transcript;
+
+            const customerLine = document.createElement("p");
+            customerLine.textContent = "Customer: " + text;
+            transcript.appendChild(customerLine);
 
             userText.textContent = text;
             messageInput.value = text;
@@ -78,7 +112,7 @@
 
             status.textContent = "Speech received";
 
-        };
+        }
 
         recognition.onaudiostart = () => {
             console.log("Audio capturing started");
@@ -89,16 +123,67 @@
         };
 
         recognition.onerror = (event) => {
+            console.log("Speech recognition error:", event.error);
+
+            if (event.error === "no-speech") {
+                recognitionFailures++;
+                console.log("Recognition failures:", recognitionFailures);
+
+                if (recognitionFailures >= 2) {
+                    shouldListen = false;
+
+                    utterance = new SpeechSynthesisUtterance(
+                        "I'm having trouble hearing you. Please contact our salon staff for help."
+                    );
+
+                    window.speechSynthesis.cancel();
+                    window.speechSynthesis.speak(utterance);
+
+                    recognitionFailures = 0;
+                }
+                return;
+            }
+
+            if (event.error === "aborted") {
+                return;
+            }
+
+            if (event.error === "not-allowed") {
+                shouldListen = false;
+                status.textContent = "Microphone blocked";
+                return;
+            }
+
             status.textContent = "Error: " + event.error;
         };
 
-        recognition.onend = () => {
+        recognition.onnomatch = () => {
+            recognitionFailures++;
 
+            console.log("Recognition failures:", recognitionFailures);
+
+            if (recognitionFailures >= 2) {
+                shouldListen = false;
+
+                utterance = new SpeechSynthesisUtterance(
+                    "I'm having trouble hearing you. Please contact our salon staff for help."
+                );
+
+                window.speechSynthesis.cancel();
+                window.speechSynthesis.speak(utterance);
+
+                recognitionFailures = 0;
+            }
+        };
+
+        recognition.onend = () => {
             isListening = false;
 
-            if (shouldListen && !callEnded) {
+            if (shouldListen && currentState === "LISTENING" && !callEnded) {
                 console.log("Recognition stopped. Restarting...");
-                startListening();
+                setTimeout(() => {
+                    startListening();
+                }, 500);
             }
         };
 
@@ -118,7 +203,11 @@
         };
 
         socket.onclose = () => {
-            console.log("WebSocket disconnected");
+            callEnded = true;
+            shouldListen = false;
+            recognition.stop();
+            window.speechSynthesis.cancel();
+            status.textContent = callEnded ? "Call ended" : "Connection lost";
         };
 
         socket.onmessage = (event) => {
@@ -131,7 +220,13 @@
             ) {
                 aiReply.textContent = data.text;
 
-                const utterance = new SpeechSynthesisUtterance(data.text);
+                const aiLine = document.createElement("p");
+                aiLine.textContent = "AI: " + data.text;
+                transcript.appendChild(aiLine);
+                transcript.scrollTop = transcript.scrollHeight;
+
+                utterance = new SpeechSynthesisUtterance(data.text);
+                window.speechSynthesis.cancel();
                 utterance.lang = "en-IN";
                 window.speechSynthesis.speak(utterance);
 
@@ -140,6 +235,10 @@
                 utterance.onend = () => {
 
                     if (data.type === "AI_GOODBYE") {
+                        shouldListen = false;
+                        recognition.stop();
+
+                        shouldListen = false;
                         if (socket.readyState === WebSocket.OPEN) {
                             socket.send(JSON.stringify({
                                 type: "CALL_END"
@@ -149,7 +248,11 @@
                     }
 
                     if (data.type === "AI_TEXT") {
+                        shouldListen = false;
+                        recognition.stop();
+
                         if (!callEnded) {
+                            shouldListen = true;
                             status.textContent = "Listening...";
                             startListening();
                         }
@@ -157,42 +260,60 @@
                     }
 
                     if (!callEnded && socket.readyState === WebSocket.OPEN) {
+                        shouldListen = true;
+
                         socket.send(JSON.stringify({
                             type: "AI_SPEECH_ENDED"
                         }));
-
-                        status.textContent = "Listening...";
-                        startListening();
                     }
                 };
             }
             else if (data.type === "STATE_CHANGED") {
-                status.textContent = data.text;
+                currentState = data.text;
+                updateStatus();
 
                 if (data.text === "ENDED") {
+                    shouldListen = false;
                     callEnded = true;
                     recognition.stop();
                     window.speechSynthesis.cancel();
+                    return;
                 }
+
+                if (data.text === "LISTENING" && shouldListen && !callEnded) {
+                    startListening();
+                }
+            }
+            else if (data.type === "ERROR") {
+                console.error("Server error:", data);
+                status.textContent = "Server error (press F12 to see it)";
             }
         };
 
         // Button Handler
 
         talkButton.addEventListener("click", () => {
+
+            if (callEnded || socket.readyState !== WebSocket.OPEN) {
+                status.textContent = "Not connected. Refresh the page.";
+                return;
+            }
+            if (currentState === "THINKING") return;
+
             window.speechSynthesis.cancel();
             shouldListen = true;
             status.textContent = "Listening...";
             userText.textContent = "";
 
             socket.send(JSON.stringify({
-                type: "AI_SPEECH_ENDED"
+                type: "USER_INTERRUPTED"
             }));
 
             startListening();
         });
 
         hangupButton.addEventListener("click", () => {
+            shouldListen = false;
             socket.send(JSON.stringify({
                 type: "CALL_END"
             }));
@@ -204,13 +325,16 @@
 
         sendButton.addEventListener("click", async () => {
 
-            const message = messageInput.value;
-
             try {
 
                 const text = messageInput.value.trim();
 
                 if (!text) return;
+
+                if (currentState !== "LISTENING") {
+                    status.textContent = "Please wait until listening starts.";
+                    return;
+                }
 
                 status.textContent = "Thinking...";
 
